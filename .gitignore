@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+data/raw/*
+data/processed/*
+!data/**/.gitkeep
+models/*.pt
+data/videos/*
+reports/*
+!reports/.gitkeep
+.pytest_cache/

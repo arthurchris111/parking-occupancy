@@ -1,0 +1,15 @@
+# Core
+numpy>=1.26
+opencv-python-headless>=4.10
+torch>=2.4
+torchvision>=0.19
+
+# Dashboard
+streamlit>=1.40
+pandas>=2.2
+
+# Reports
+matplotlib>=3.8
+
+# Testing
+pytest>=8.0

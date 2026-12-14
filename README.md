@@ -18,6 +18,9 @@ pytest                                  # all tests should pass
 In Google Colab, skip the venv and the CPU line: `pip install -r requirements.txt` is enough
 (Colab already has the GPU build of PyTorch).
 
+**Training on a GPU:** open [notebooks/train_colab.ipynb](https://colab.research.google.com/github/arthurchris111/parking-occupancy/blob/main/notebooks/train_colab.ipynb)
+in Colab, choose a T4 GPU runtime and press *Run all*. Models and reports are saved to Google Drive.
+
 ## Workflow
 
 All commands run from the project root.

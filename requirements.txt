@@ -13,3 +13,6 @@ matplotlib>=3.8
 
 # Testing
 pytest>=8.0
+
+# Car detector (pretrained drone-view YOLO)
+ultralytics>=8.3

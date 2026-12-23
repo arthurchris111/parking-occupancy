@@ -1,15 +1,29 @@
+# Pinned on purpose.
+#
+# The dashboard's styling reaches into Streamlit's internal markup
+# ([data-testid="stFileUploaderDropzone"], [data-baseweb="tab"], ...). A newer Streamlit can
+# rename those hooks and the design degrades silently, with no error. Install exactly this
+# version, and re-check the CSS before bumping it.
+
 # Core
-numpy>=1.26
-opencv-python-headless>=4.10
-torch>=2.4
-torchvision>=0.19
+numpy==2.5.4
+opencv-python-headless==5.1.0.95
+torch==2.15.0
+torchvision==0.29.2
+
+# Automatic bay detector runtime (models/parking_lot.onnx, CPU)
+onnxruntime==1.32.0
 
 # Dashboard
-streamlit>=1.40
-pandas>=2.2
+streamlit==1.68.0
+pandas==3.1.2
 
 # Reports
-matplotlib>=3.8
+matplotlib==3.11.2
 
 # Testing
-pytest>=8.0
+pytest==9.2.0
+
+# Torch and torchvision are a matched pair: change them together, and on Linux install the
+# CPU wheels first so pip does not pull a ~2 GB CUDA build:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2

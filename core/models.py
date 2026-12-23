@@ -93,7 +93,9 @@ def save_checkpoint(model: nn.Module, arch: str, path: str | Path, metadata: dic
 
 def load_checkpoint(path: str | Path, device: str = "cpu") -> tuple[nn.Module, dict]:
     """Return (model in eval mode, checkpoint metadata)."""
-    ckpt = torch.load(path, map_location=device, weights_only=False)
+    # weights_only=True only allows tensors and plain metadata to be unpickled, so a
+    # tampered checkpoint cannot run arbitrary code. Both trained checkpoints load this way.
+    ckpt = torch.load(path, map_location=device, weights_only=True)
     if ckpt.get("class_names") != CLASS_NAMES:
         raise ValueError(f"Checkpoint class order {ckpt.get('class_names')} does not match {CLASS_NAMES}.")
     model = build_model(ckpt["arch"], pretrained=False)

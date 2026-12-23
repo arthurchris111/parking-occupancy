@@ -3,6 +3,26 @@
 Computer vision system that classifies parking spaces as occupied (red) or vacant (green)
 from images and recorded video. Python + OpenCV + PyTorch, with a Streamlit dashboard.
 
+![Dashboard](assets/screenshot.png)
+
+Automatic mode is the default: no layout or manual marking is needed. A photo that matches a
+saved camera view (for example the aerial demo or PKLot PUCPR) is counted with exact bay
+polygons; any other overhead/fixed-camera parking view is detected automatically in the
+photo. Strongly angled views are rejected with a clear message instead of showing wrong
+counts.
+
+Two tabs: **Image** (upload a photo) and **Video** (analyse a recording over time).
+
+## Presentation image set
+
+The 13 final presentation images live in `presentation_images/` (browser-friendly
+JPEG/PNG copies). Their saved views are in `config/presentation/*.json` with reference
+thumbnails in `config/references/`; Automatic mode recognises each one without showing
+them in the sidebar dropdown. `presentation_results/results.json` and
+`presentation_results/contact_sheet.jpg` contain the verified counts and annotated
+previews. `tests/test_presentation_views.py` locks those results in. `images.jpg` uses
+the built-in Aerial layout; the other 12 are hidden saved views recognised automatically.
+
 ## Setup
 
 ```bash
@@ -20,6 +40,16 @@ In Google Colab, skip the venv and the CPU line: `pip install -r requirements.tx
 
 **Training on a GPU:** open [notebooks/train_colab.ipynb](https://colab.research.google.com/github/arthurchris111/parking-occupancy/blob/main/notebooks/train_colab.ipynb)
 in Colab, choose a T4 GPU runtime and press *Run all*. Models and reports are saved to Google Drive.
+
+**Training a general parking-bay detector (experimental path):** the occupancy models above
+classify crops, they do not find bays in a new photo. To train an oriented-box detector for
+Automatic mode, use `notebooks/train_detector_colab.ipynb` on a Colab T4 GPU. It converts
+PKLot XML polygons into YOLO-OBB labels (`scripts.prepare_detection`), fine-tunes a YOLO11-OBB
+model with perspective/lighting augmentation, and evaluates on a whole held-out parking lot
+with precision/recall/F1, class accuracy and count errors (`scripts.evaluate_detection`).
+The notebook expects `parking-occupancy-team.zip` in Google Drive. Treat the result as
+experimental: only replace `models/parking_lot.onnx` after the held-out report and your own
+real-photo tests are good; no training run guarantees every internet photo.
 
 ## Workflow
 
@@ -83,7 +113,11 @@ core/                Runtime code used by the app (and reused by training)
   transforms.py        preprocessing shared by training and inference
   models.py            Baseline CNN, MobileNetV3, checkpoint save/load
   classify.py          run a model on the crops
-  video.py             read video frames, build videos from images
+  auto_detect.py       automatic bay detector (ONNX, no layout) with quality gates
+  imageio.py           EXIF-aware image decoding and orientation helpers
+  video.py             read video frames, build videos from images, cache dashboard uploads
+  layout_match.py      decide which layout a photo belongs to (scene matching)
+  layouts.py           hidden saved views for the final presentation images
   pipeline.py          one frame in -> annotated frame + counts out
 training/            Dataset preparation, training, evaluation (library code)
   pklot.py             parse PKLot XML, crop labelled spaces
@@ -95,6 +129,8 @@ training/            Dataset preparation, training, evaluation (library code)
   engine.py            one pass over a DataLoader
   trainer.py           training loop, transfer-learning stages, early stopping
   evaluation.py        test reports, per-condition breakdown, model comparison
+  detection_dataset.py PKLot XML polygons -> YOLO oriented-box dataset for bay detection
+  detection_eval.py    polygon matching, per-lot/weather metrics, count errors
 scripts/             Thin command-line entry points (argument parsing only)
 tests/               Unit tests + end-to-end test on a synthetic mini-PKLot
 config/              Parking-space layout files
@@ -113,6 +149,8 @@ Rule of thumb: logic lives in `core/` and `training/`; `scripts/` and `app.py` o
 - Augmentation (flip, brightness/contrast, ±10° rotation) is applied to the training split only.
 - `ms_per_crop` in evaluation reports includes image loading; the dashboard shows
   classification time only.
+- The model selector lists only trained checkpoints (`cnn.pt`, `mobilenet_v3.pt`) and starts
+  on `mobilenet_v3.pt`; there is no placeholder/heuristic option in the UI.
 
 ## Layout file format
 
@@ -124,6 +162,62 @@ Rule of thumb: logic lives in `core/` and `training/`; `scripts/` and `app.py` o
   ]
 }
 ```
+
+The coordinates are in pixels of an image of size `image_size`. A layout belongs to ONE
+camera view: it is not a detector, and it cannot find bays in a different photo.
+
+The dashboard therefore works automatically without asking you to choose a layout:
+
+1. **Saved views (exact).** Each layout can carry a reference thumbnail in
+   `config/references/<layout-name>.jpg`; an upload is compared with every thumbnail using ORB
+   keypoints and a RANSAC homography, and the best confident match is used
+   (`core/layout_match.py`). Measured on the project's photos: same camera on another day
+   scores 0.65, the same camera at 2× digital zoom 0.16, and a different camera 0.003.
+   Shipped references: `aerial_spaces.jpg`, `pklot_pucpr_spaces.jpg` (plus
+   `pklot_pucpr_spaces_alt1.jpg` for a second PUCPR frame) and `pklot_ufpr05_spaces.jpg`.
+2. **Automatic detection (no layout).** If no saved view matches, `core/auto_detect.py` runs a
+   YOLO26m parking-bay detector (ONNX, CPU, ~1–2 s/photo) on the whole photo. Bays are labelled
+   vacant/occupied directly and shown with the same summary cards. Quality gates reject
+   overlapping/implausible detections; those photos get an honest "Could not detect parking
+   bays automatically" message and no numbers.
+3. **Optional exact layout override.** Pick a built-in layout in the sidebar to force those
+   coordinates for a known camera view.
+
+Create a reference for a layout whose camera view should be recognised exactly:
+
+```bash
+python -m scripts.make_reference config/aerial_spaces.json path/to/photo_of_that_view.jpg
+```
+
+Layout marking is not shown in the dashboard. `tools/layout_editor.html` remains as a
+standalone developer utility (no server or dependencies): click four bay corners, download
+the JSON, save it in `config/`, and add it to `BUILTIN_LAYOUTS` in `app.py`. A layout
+generated with `scripts.pklot_to_layout` works the same way.
+
+**Limits of automatic detection:** the ONNX detector is reliable on overhead / fixed-camera
+views of marked parking rows (tested on PKLot and the aerial demo). On strongly angled,
+handheld, heavily occluded or unmarked lots it either rejects the photo or can miscount;
+in particular the angled sample photo in Downloads is rejected. Every unseen angled view
+still needs either a saved layout (reference + polygons) or a dedicated model fine-tuned on
+such views. The automatic detector weights are third-party (Hugging Face,
+`simahanyan/parking-lot-yolo26m`, tagged `license: other`); see `models/README.md` before
+public redistribution.
+
+What the code does to keep layouts honest:
+
+- `core/layout_match.best_from_ranked()` picks the layout from the scene itself, and
+  `app.scene_status()` flags a photo that does not match the layout in use. A layout without
+  a reference now triggers a warning instead of silently passing.
+- `core/spaces.check_layout_fit()` compares the layout's aspect ratio with the image's.
+  More than 3% different → warning in the dashboard; more than 10% → the numbers are
+  hidden (they would be meaningless) along with an explanation.
+- `core/spaces.scale_spaces()` scales with a **single** factor and centres the layout, so
+  bays keep their shape at any resolution. Stretching x and y independently would turn
+  square bays into rectangles.
+- `core/extract.crop_space()` crops upright bays exactly, and **perspective-warps** slanted
+  bays from their 4 corners, preserving the bay's own aspect ratio. The model therefore
+  sees only the bay, never parts of the neighbouring cars. The final 224x224 resize is
+  done by `core/transforms.preprocess`, exactly as in training.
 
 Until a trained model is placed in `models/`, the dashboard uses a simple edge-density
 placeholder so it can be demonstrated. Do not use it for evaluation.

@@ -9,3 +9,4 @@ data/videos/*
 reports/*
 !reports/.gitkeep
 .pytest_cache/
+models/*.onnx

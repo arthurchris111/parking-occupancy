@@ -16,6 +16,10 @@ from core.config import OCCUPIED
 from core.models import load_checkpoint
 from core.transforms import preprocess
 
+# Long side that the placeholder heuristic normalises every crop to before looking for
+# edges, so its score does not depend on the resolution of the crop.
+EDGE_CANONICAL_SIZE = 180
+
 
 def default_device() -> str:
     # Use the graphics card (GPU) if one is available, because it is much faster.
@@ -98,6 +102,17 @@ def _edge_density_heuristic(crop: np.ndarray | None, threshold: float = 0.08) ->
     """
     if crop is None or crop.size == 0:
         return False
+
+    # Normalise the crop size first. The edge fraction depends on how many pixels the
+    # crop happens to have, so without this a bay photographed close up and the same
+    # bay far away would get very different scores. Downscale only (never upscale), so
+    # thin painted lines keep their contrast.
+    h, w = crop.shape[:2]
+    factor = EDGE_CANONICAL_SIZE / max(h, w, 1)
+    if factor < 1:
+        crop = cv2.resize(crop, (max(1, int(w * factor)), max(1, int(h * factor))),
+                          interpolation=cv2.INTER_AREA)
+
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)  # colour is not needed to find edges
     gray = cv2.GaussianBlur(gray, (3, 3), 0)       # light blur removes noise that looks like edges
     edges = cv2.Canny(gray, 60, 150)               # edge pixels = 255, everything else = 0

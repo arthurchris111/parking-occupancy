@@ -1,7 +1,5 @@
 """Prepare -> train -> evaluate -> use in the app, on the tiny synthetic dataset."""
 
-import cv2
-
 import training.trainer as trainer
 from core.classify import OccupancyClassifier
 from core.extract import crop_all

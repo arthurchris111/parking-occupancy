@@ -9,7 +9,7 @@ DATA_PROCESSED = ROOT / "data" / "processed"
 MODELS_DIR = ROOT / "models"
 REPORTS_DIR = ROOT / "reports"
 CONFIG_DIR = ROOT / "config"
-DEFAULT_LAYOUT = CONFIG_DIR / "sample_spaces.json"
+DEFAULT_LAYOUT = CONFIG_DIR / "aerial_spaces.json"
 
 # ---- Classes ------------------------------------------------------------
 # 0 = vacant, 1 = occupied. Occupied is the POSITIVE class for precision/recall.

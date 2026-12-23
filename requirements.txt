@@ -22,8 +22,7 @@ pandas==3.1.2
 matplotlib==3.11.2
 
 # Testing
-pytest==9.2.0
+pytest>=8.0
 
-# Torch and torchvision are a matched pair: change them together, and on Linux install the
-# CPU wheels first so pip does not pull a ~2 GB CUDA build:
-#   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2
+# Car detector (pretrained drone-view YOLO)
+ultralytics>=8.3

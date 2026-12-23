@@ -1,13 +1,16 @@
+# Dashboard theme: clean light, road-signage colours (see app.py STYLE for details).
 [theme]
 base = "light"
-primaryColor = "#2563eb"
-backgroundColor = "#f7f8fa"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#0f172a"
-font = "sans serif"
-
-[server]
-maxUploadSize = 200
+primaryColor = "#1550C8"            # parking-sign blue
+backgroundColor = "#F3F5F7"         # concrete
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1D2733"               # asphalt
+font = "Overpass:https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap"
+borderColor = "#D9DEE4"
+baseRadius = "6px"
 
 [browser]
 gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"   # hides the Streamlit "Deploy" button during the demo

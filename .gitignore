@@ -4,9 +4,9 @@ __pycache__/
 data/raw/*
 data/processed/*
 !data/**/.gitkeep
-models/*.pt
+models/**/*.pt
 data/videos/*
 reports/*
 !reports/.gitkeep
 .pytest_cache/
-models/*.onnx
+runs/

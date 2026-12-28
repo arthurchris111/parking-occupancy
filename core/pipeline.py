@@ -10,7 +10,7 @@ import numpy as np
 
 from core.classify import OccupancyClassifier
 from core.extract import crop_all, draw_results
-from core.spaces import ParkingSpace, scale_spaces
+from core.spaces import ParkingSpace, check_layout_fit, scale_spaces
 
 
 # A dataclass is a simple container that groups related values under one name.
@@ -26,6 +26,9 @@ class FrameResult:
     occupancy_pct: float            # occupied / total x 100
     availability_pct: float         # available / total x 100
     inference_ms: float             # time the model took to classify all spaces
+    layout_severity: str = "ok"     # "ok", "warn" or "error": does the layout fit this image?
+    layout_message: str = ""        # why the layout does not fit (empty when it does)
+    method: str = "layout"          # "layout" (fixed bays) or "auto" (detected on the image)
 
 
 def process_frame(
@@ -33,15 +36,22 @@ def process_frame(
     spaces: list[ParkingSpace],
     ref_size: tuple[int, int] | None,
     classifier: OccupancyClassifier,
+    warp: bool = True,
 ) -> FrameResult:
-    # Step 1: make the parking-space coordinates fit this image.
-    # The layout file was drawn for a certain image size (e.g. 1280x720). If the uploaded
-    # image is a different size, the coordinates are stretched or shrunk to match.
+    # Step 0: check that this layout actually belongs to this image.
+    # A layout is fixed pixel coordinates for ONE camera view. If the framing is
+    # different, the boxes cannot line up and the counts would be meaningless, so we
+    # report that instead of pretending the numbers are valid.
     h, w = frame.shape[:2]  # OpenCV images are (height, width, channels)
+    fit = check_layout_fit(ref_size, (w, h))
+
+    # Step 1: make the parking-space coordinates fit this image.
+    # Scaling uses ONE factor (aspect preserved) and centres the layout, so bay shapes
+    # are never stretched into different shapes.
     scaled = scale_spaces(spaces, ref_size, (w, h))
 
-    # Step 2: cut out a small image for every parking space.
-    crops = crop_all(frame, scaled)
+    # Step 2: cut out the pixels of every parking space (perspective-warped to a square).
+    crops = crop_all(frame, scaled, warp=warp)
 
     # Step 3: ask the model whether each small image contains a car.
     occupied = classifier.predict(crops)
@@ -63,4 +73,6 @@ def process_frame(
         occupancy_pct=occ_pct,
         availability_pct=100 - occ_pct if total else 0.0,
         inference_ms=classifier.last_inference_ms,
+        layout_severity=fit.severity,
+        layout_message=fit.message,
     )

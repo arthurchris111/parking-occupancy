@@ -1,4 +1,4 @@
-"""Parking Occupancy Detection – Streamlit dashboard.
+"""Parking Occupancy Detection - Streamlit dashboard.
 
 Run with:
     streamlit run app.py
@@ -21,6 +21,7 @@ import pandas as pd
 import streamlit as st
 import torch
 
+from core.auto_detect import DetectorUnavailable, detect_frame
 from core.classify import OccupancyClassifier
 from core.config import CONFIG_DIR, MODELS_DIR, ROOT
 from core.cars import CarDetections, CarDetector, draw_cars, draw_guesses, outside_spaces
@@ -30,6 +31,8 @@ from core.pipeline import FrameResult, process_frame
 from core.spaces import load_spaces, parse_spaces, scale_spaces
 from core.video import iter_frames, video_info
 
+
+ROOT = CONFIG_DIR.parent
 IMAGE_TYPES = ["jpg", "jpeg", "png", "bmp"]
 VIDEO_TYPES = ["mp4", "avi", "mov", "mkv"]
 MAX_VIDEO_FRAMES = 300
@@ -125,6 +128,7 @@ st.markdown(STYLE, unsafe_allow_html=True)
 
 # ---------------------------------------------------------------- helpers
 
+# -------------------------------------------------------------------- helpers
 @st.cache_resource
 def get_classifier(weights_path: str | None) -> OccupancyClassifier:
     return OccupancyClassifier(weights_path)
